@@ -1,0 +1,60 @@
+﻿using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using WarehouseApp.Models;
+
+namespace WarehouseApp.Services
+{
+    public class EquipmentRepository
+    {
+        private readonly string _equipmentPath = "equipment.json";
+        private readonly string _historyPath = "history.json";
+        private readonly string _settingsPath = "settings.json";
+
+        private static readonly JsonSerializerOptions Options = new() { WriteIndented = true };
+
+        // ---------- Техника ----------
+        public List<Equipment> Load()
+        {
+            if (!File.Exists(_equipmentPath)) return new List<Equipment>();
+            var json = File.ReadAllText(_equipmentPath);
+            return JsonSerializer.Deserialize<List<Equipment>>(json, Options) ?? new List<Equipment>();
+        }
+
+        public void Save(IEnumerable<Equipment> items)
+            => File.WriteAllText(_equipmentPath, JsonSerializer.Serialize(items, Options));
+
+        // ---------- История ----------
+        public List<OperationHistory> LoadHistory()
+        {
+            if (!File.Exists(_historyPath)) return new List<OperationHistory>();
+            var json = File.ReadAllText(_historyPath);
+            return JsonSerializer.Deserialize<List<OperationHistory>>(json, Options) ?? new List<OperationHistory>();
+        }
+
+        public void SaveHistory(IEnumerable<OperationHistory> items)
+            => File.WriteAllText(_historyPath, JsonSerializer.Serialize(items, Options));
+
+        // ---------- Настройки ----------
+        public AppSettings LoadSettings()
+        {
+            if (!File.Exists(_settingsPath)) return new AppSettings();
+            var json = File.ReadAllText(_settingsPath);
+            return JsonSerializer.Deserialize<AppSettings>(json, Options) ?? new AppSettings();
+        }
+
+        public void SaveSettings(AppSettings settings)
+            => File.WriteAllText(_settingsPath, JsonSerializer.Serialize(settings, Options));
+
+        // ---------- Генерация инвентарного номера ----------
+        public string GenerateInventoryNumber()
+        {
+            var settings = LoadSettings();
+            var number = $"ИНВ-{settings.NextInventoryNumber:D6}";
+            settings.NextInventoryNumber++;
+            SaveSettings(settings);
+            return number;
+        }
+    }
+}

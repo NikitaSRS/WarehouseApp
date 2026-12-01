@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -8,6 +9,20 @@ namespace WarehouseApp.Services
 {
     public class EquipmentRepository
     {
+        private readonly string _dataDir;
+
+        public EquipmentRepository()
+        {
+            _dataDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "WarehouseApp");
+
+            Directory.CreateDirectory(_dataDir);  // создаём, если нет
+        }
+
+        private string EquipmentFile => Path.Combine(_dataDir, "equipment.json");
+        private string HistoryFile => Path.Combine(_dataDir, "history.json");
+        private string SettingsFile => Path.Combine(_dataDir, "settings.json");
         private readonly string _equipmentPath = "equipment.json";
         private readonly string _historyPath = "history.json";
         private readonly string _settingsPath = "settings.json";

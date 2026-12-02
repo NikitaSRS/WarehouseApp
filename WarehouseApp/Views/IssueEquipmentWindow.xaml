@@ -1,0 +1,65 @@
+﻿<Window x:Class="WarehouseApp.Views.IssueEquipmentWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Выдача техники"
+        Width="420" Height="380"
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource BgBrush}">
+
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" Padding="0,0,8,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="130"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Наименование:" VerticalAlignment="Center" Margin="0,8,0,8"/>
+                <TextBox   Grid.Row="0" Grid.Column="1" Margin="0,6"
+                           Text="{Binding Equipment.Name}" IsReadOnly="True" Background="#F1F5F9"/>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="Инв. номер:" VerticalAlignment="Center" Margin="0,8,0,8"/>
+                <TextBox   Grid.Row="1" Grid.Column="1" Margin="0,6"
+                           Text="{Binding Equipment.InventoryNumber}" IsReadOnly="True" Background="#F1F5F9"/>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Доступно:" VerticalAlignment="Center" Margin="0,8,0,8"/>
+                <TextBox   Grid.Row="2" Grid.Column="1" Margin="0,6"
+                           Text="{Binding Equipment.Quantity, StringFormat={}{0} шт.}"
+                           IsReadOnly="True" Background="#F1F5F9"/>
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Кому выдан:" VerticalAlignment="Center" Margin="0,8,0,8"/>
+                <TextBox   Grid.Row="3" Grid.Column="1" Margin="0,6"
+                           Text="{Binding IssuedTo, UpdateSourceTrigger=PropertyChanged}"/>
+
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="Дата выдачи:" VerticalAlignment="Center" Margin="0,8,0,8"/>
+                <DatePicker Grid.Row="4" Grid.Column="1" Margin="0,6"
+                            SelectedDate="{Binding IssuedDate}"/>
+            </Grid>
+        </ScrollViewer>
+
+        <Border Grid.Row="1" Margin="0,15,0,0" Padding="0,15,0,0"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Выдать" Width="110" Margin="0,0,10,0"
+                        Command="{Binding ConfirmCommand}"
+                        Style="{StaticResource SuccessButton}"
+                        IsDefault="True"/>
+                <Button Content="Отмена" Width="110"
+                        Command="{Binding CancelCommand}"
+                        IsCancel="True"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

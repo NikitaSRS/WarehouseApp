@@ -32,8 +32,6 @@
                     <RowDefinition Height="Auto"/>
                     <!-- 2 Инв. номер -->
                     <RowDefinition Height="Auto"/>
-                    <!-- 3 Серийный -->
-                    <RowDefinition Height="Auto"/>
                     <!-- 4 Количество -->
                     <RowDefinition Height="Auto"/>
                     <!-- 5 Цена -->
@@ -66,12 +64,6 @@
                 <TextBox   Grid.Row="2" Grid.Column="1" Margin="0,6"
                            Text="{Binding Equipment.InventoryNumber}"
                            IsReadOnly="True" Background="#F1F5F9"/>
-
-                <!-- 3. Серийный номер -->
-                <TextBlock Grid.Row="3" Grid.Column="0" Text="Серийный номер:" VerticalAlignment="Center" Margin="0,8,0,8"/>
-                <TextBox   Grid.Row="3" Grid.Column="1" Margin="0,6"
-                           Text="{Binding Equipment.SerialNumber}"/>
-
                 <!-- 4. Количество -->
                 <TextBlock Grid.Row="4" Grid.Column="0" Text="Количество:" VerticalAlignment="Center" Margin="0,8,0,8"/>
                 <TextBox   Grid.Row="4" Grid.Column="1" Margin="0,6"

@@ -135,10 +135,20 @@
     <Compile Include="Services\EquipmentRepository.cs" />
     <Compile Include="ViewModels\EquipmentEditorViewModel.cs" />
     <Compile Include="ViewModels\HistoryViewModel.cs" />
+    <Compile Include="ViewModels\IssuedViewModel.cs" />
+    <Compile Include="ViewModels\IssueEquipmentViewModel.cs" />
     <Compile Include="ViewModels\MainViewModel.cs" />
     <Compile Include="ViewModels\RelayCommand.cs" />
+    <Compile Include="ViewModels\ReturnEquipmentViewModel.cs" />
     <Compile Include="ViewModels\ViewModelBase.cs" />
+    <Compile Include="Views\ReturnEquipmentWindow.xaml.cs">
+      <DependentUpon>ReturnEquipmentWindow.xaml</DependentUpon>
+    </Compile>
     <Page Include="Views\EquipmentEditorWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Views\IssueEquipmentWindow.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -153,10 +163,17 @@
     <Compile Include="Views\EquipmentEditorWindow.xaml.cs">
       <DependentUpon>EquipmentEditorWindow.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Views\IssueEquipmentWindow.xaml.cs">
+      <DependentUpon>IssueEquipmentWindow.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Views\MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Page Include="Views\ReturnEquipmentWindow.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Models\Equipment.cs" />

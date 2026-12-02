@@ -131,6 +131,7 @@
       <SubType>Designer</SubType>
     </ApplicationDefinition>
     <Compile Include="Models\AppSettings.cs" />
+    <Compile Include="Models\IssueRecord.cs" />
     <Compile Include="Models\OperationHistory.cs" />
     <Compile Include="Services\EquipmentRepository.cs" />
     <Compile Include="ViewModels\EquipmentEditorViewModel.cs" />

@@ -20,6 +20,22 @@ namespace WarehouseApp.Services
             Directory.CreateDirectory(_dataDir);  // создаём, если нет
         }
 
+        private string IssueRecordsFile => Path.Combine(_dataDir, "issues.json");
+
+        public List<IssueRecord> LoadIssueRecords()
+        {
+            if (!File.Exists(IssueRecordsFile)) return new List<IssueRecord>();
+            try
+            {
+                var json = File.ReadAllText(IssueRecordsFile);
+                return JsonSerializer.Deserialize<List<IssueRecord>>(json, Options) ?? new();
+            }
+            catch { return new List<IssueRecord>(); }
+        }
+
+        public void SaveIssueRecords(IEnumerable<IssueRecord> records)
+            => File.WriteAllText(IssueRecordsFile, JsonSerializer.Serialize(records, Options));
+
         private string EquipmentFile => Path.Combine(_dataDir, "equipment.json");
         private string HistoryFile => Path.Combine(_dataDir, "history.json");
         private string SettingsFile => Path.Combine(_dataDir, "settings.json");

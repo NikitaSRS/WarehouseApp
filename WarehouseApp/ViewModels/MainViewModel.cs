@@ -1,8 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Linq;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Input;
 using WarehouseApp.Models;
@@ -14,15 +13,17 @@ namespace WarehouseApp.ViewModels
     public class MainViewModel : ViewModelBase
     {
         private readonly EquipmentRepository _repo = new();
+        private List<IssueRecord> _issueRecords = new();
+
         private string _searchText = string.Empty;
         private string _selectedCategory = "Все";
-        public IssuedViewModel IssuedVM { get; } = new();
-        public HistoryViewModel HistoryVM { get; } = new();
-        public ICommand FocusSearchCommand { get; }
 
         public ObservableCollection<Equipment> Equipment { get; } = new();
         public ObservableCollection<Equipment> FilteredEquipment { get; } = new();
         public ObservableCollection<string> Categories { get; } = new();
+
+        // Вкладка "Выданное"
+        public IssuedViewModel IssuedVM { get; } = new();
 
         public string SearchText
         {
@@ -47,30 +48,43 @@ namespace WarehouseApp.ViewModels
         public ICommand EditCommand { get; }
         public ICommand DeleteCommand { get; }
         public ICommand RefreshCommand { get; }
+        public ICommand FocusSearchCommand { get; }
+        public ICommand IssueCommand { get; }
+        public ICommand ReturnCommand { get; }
+
+        public event Action? FocusSearchRequested;
 
         public MainViewModel()
         {
             AddCommand = new RelayCommand(_ => Add());
-            EditCommand = new RelayCommand(_ => Edit(), _ => SelectedItem != null);
-            DeleteCommand = new RelayCommand(_ => Delete(), _ => SelectedItem != null);
+            EditCommand = new RelayCommand(_ => Edit());
+            DeleteCommand = new RelayCommand(_ => Delete());
             RefreshCommand = new RelayCommand(_ => LoadData());
             FocusSearchCommand = new RelayCommand(_ => FocusSearchRequested?.Invoke());
-            IssueCommand = new RelayCommand(_ => Issue(), _ => SelectedItem != null && SelectedItem.AvailableQuantity > 0);
+            IssueCommand = new RelayCommand(_ => Issue());
             ReturnCommand = new RelayCommand(_ => Return());
 
             LoadData();
         }
 
-        public event Action? FocusSearchRequested;
-
         private void LoadData()
         {
             Equipment.Clear();
+            _issueRecords = _repo.LoadIssueRecords();
+
             foreach (var item in _repo.Load())
+            {
+                // Считаем выданное количество
+                item.IssuedQuantity = _issueRecords
+                    .Where(r => r.EquipmentId == item.Id && r.ReturnedDate == null)
+                    .Sum(r => r.Quantity);
+
                 Equipment.Add(item);
+            }
 
             UpdateCategories();
             ApplyFilter();
+            IssuedVM.Load();
         }
 
         private void UpdateCategories()
@@ -83,46 +97,10 @@ namespace WarehouseApp.ViewModels
 
             SelectedCategory = Categories.Contains(current) ? current : "Все";
         }
-        public ICommand IssueCommand { get; }
 
-        // В конструкторе:
-
-        private void Issue()
-        {
-
-            if (SelectedItem == null) return;
-            if (SelectedItem.AvailableQuantity <= 0)
-            {
-                MessageBox.Show("На складе нет доступных единиц для выдачи.", "Ошибка",
-                    MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-
-            var editorVm = new IssueEquipmentViewModel(SelectedItem);
-            var window = new IssueEquipmentWindow { DataContext = editorVm, Owner = Application.Current.MainWindow };
-            if (window.ShowDialog() != true) return;
-
-            // Списываем одну единицу
-            SelectedItem.IssuedQuantity++;
-            SelectedItem.IssuedTo = editorVm.IssuedTo;
-            SelectedItem.IssuedDate = editorVm.IssuedDate;
-
-            // Если выдали все единицы — меняем статус
-            if (SelectedItem.AvailableQuantity == 0)
-                SelectedItem.Status = "Выдан";
-
-            Save();
-            ApplyFilter();
-            IssuedVM.Load();  // ← обновляем вкладку "Выданное"
-            LogOperation("Расход", SelectedItem,
-                $"Выдано 1 шт.: {editorVm.IssuedTo}, дата: {editorVm.IssuedDate:dd.MM.yyyy} (остаток: {SelectedItem.AvailableQuantity})");
-            
-        }
         private void ApplyFilter()
         {
-            // Запоминаем, что было выбрано
             var previouslySelected = SelectedItem;
-
             var query = Equipment.AsEnumerable();
 
             if (!string.IsNullOrWhiteSpace(SearchText))
@@ -140,15 +118,155 @@ namespace WarehouseApp.ViewModels
             foreach (var item in query)
                 FilteredEquipment.Add(item);
 
-            // Восстанавливаем выделение, если объект ещё в фильтре
             if (previouslySelected != null && FilteredEquipment.Contains(previouslySelected))
                 SelectedItem = previouslySelected;
             else
-                SelectedItem = null; // чтобы UI точно знал
+                SelectedItem = null;
         }
-        public ICommand ReturnCommand { get; }
 
-        // В конструкторе:
+        private void Add()
+        {
+            var newItem = new Equipment
+            {
+                InventoryNumber = _repo.GenerateInventoryNumber()
+            };
+            var editorVm = new EquipmentEditorViewModel(newItem);
+            var window = new EquipmentEditorWindow { DataContext = editorVm, Owner = Application.Current.MainWindow };
+
+            if (window.ShowDialog() == true)
+            {
+                Equipment.Add(editorVm.Equipment);
+                Save();
+                UpdateCategories();
+                ApplyFilter();
+                IssuedVM.Load();
+
+                LogOperation("Приход", editorVm.Equipment,
+                    $"Добавлено: {editorVm.Equipment.Quantity} шт., место: {editorVm.Equipment.Location}");
+            }
+        }
+
+        private void Edit()
+        {
+            if (SelectedItem == null)
+            {
+                MessageBox.Show("Сначала выберите запись в таблице.", "Внимание",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var copy = new Equipment
+            {
+                Id = SelectedItem.Id,
+                Name = SelectedItem.Name,
+                Category = SelectedItem.Category,
+                InventoryNumber = SelectedItem.InventoryNumber,
+                Quantity = SelectedItem.Quantity,
+                Price = SelectedItem.Price,
+                Location = SelectedItem.Location,
+                ArrivalDate = SelectedItem.ArrivalDate,
+                Status = SelectedItem.Status
+            };
+
+            var oldLocation = SelectedItem.Location;
+            var oldQty = SelectedItem.Quantity;
+            var oldStatus = SelectedItem.Status;
+
+            var editorVm = new EquipmentEditorViewModel(copy);
+            var window = new EquipmentEditorWindow { DataContext = editorVm, Owner = Application.Current.MainWindow };
+
+            if (window.ShowDialog() != true) return;
+
+            var index = Equipment.IndexOf(SelectedItem);
+            if (index < 0) return;
+
+            // Восстанавливаем вычисляемое поле
+            editorVm.Equipment.IssuedQuantity = SelectedItem.IssuedQuantity;
+            Equipment[index] = editorVm.Equipment;
+
+            Save();
+            UpdateCategories();
+            ApplyFilter();
+            IssuedVM.Load();
+
+            // Логирование
+            if (oldLocation != editorVm.Equipment.Location)
+                LogOperation("Перемещение", editorVm.Equipment,
+                    $"{oldLocation} → {editorVm.Equipment.Location}");
+
+            if (oldQty != editorVm.Equipment.Quantity)
+                LogOperation("Редактирование", editorVm.Equipment,
+                    $"Количество: {oldQty} → {editorVm.Equipment.Quantity}");
+
+            if (oldStatus != editorVm.Equipment.Status)
+                LogOperation("Редактирование", editorVm.Equipment,
+                    $"Статус: {oldStatus} → {editorVm.Equipment.Status}");
+        }
+
+        private void Delete()
+        {
+            if (SelectedItem == null)
+            {
+                MessageBox.Show("Сначала выберите запись в таблице.", "Внимание",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            if (MessageBox.Show($"Удалить «{SelectedItem.Name}»?", "Подтверждение",
+                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+                return;
+
+            LogOperation("Удаление", SelectedItem, $"Удалено: {SelectedItem.Quantity} шт.");
+            Equipment.Remove(SelectedItem);
+            SelectedItem = null;
+            Save();
+            UpdateCategories();
+            ApplyFilter();
+            IssuedVM.Load();
+        }
+
+        private void Issue()
+        {
+            if (SelectedItem == null)
+            {
+                MessageBox.Show("Сначала выберите запись в таблице.", "Внимание",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            if (SelectedItem.AvailableQuantity <= 0)
+            {
+                MessageBox.Show("На складе нет доступных единиц для выдачи.", "Внимание",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var vm = new IssueEquipmentViewModel(SelectedItem);
+            var window = new IssueEquipmentWindow { DataContext = vm, Owner = Application.Current.MainWindow };
+            if (window.ShowDialog() != true) return;
+
+            var record = new IssueRecord
+            {
+                EquipmentId = SelectedItem.Id,
+                Employee = vm.IssuedTo,
+                Quantity = 1,
+                IssuedDate = vm.IssuedDate
+            };
+
+            _issueRecords.Add(record);
+            _repo.SaveIssueRecords(_issueRecords);
+
+            ReloadIssuedCounts();
+
+            if (SelectedItem.AvailableQuantity == 0)
+                SelectedItem.Status = "Выдан";
+
+            Save();
+            ApplyFilter();
+            IssuedVM.Load();
+
+            LogOperation("Расход", SelectedItem,
+                $"Выдано 1 шт.: {vm.IssuedTo}, дата: {vm.IssuedDate:dd.MM.yyyy} (остаток: {SelectedItem.AvailableQuantity})");
+        }
 
         private void Return()
         {
@@ -165,126 +283,46 @@ namespace WarehouseApp.ViewModels
                 return;
             }
 
-            var vm = new ReturnEquipmentViewModel(SelectedItem);
+            var vm = new ReturnEquipmentViewModel(SelectedItem, _issueRecords);
             var window = new ReturnEquipmentWindow { DataContext = vm, Owner = Application.Current.MainWindow };
             if (window.ShowDialog() != true) return;
 
-            var returned = vm.ReturnQuantity;
-            SelectedItem.IssuedQuantity -= returned;
+            var selectedRecord = vm.SelectedRecord;
+            if (selectedRecord == null) return;
 
-            // Если вернули всё — очищаем поля выдачи
-            if (SelectedItem.IssuedQuantity <= 0)
+            var returned = vm.ReturnQuantity;
+
+            if (returned >= selectedRecord.Quantity)
             {
-                SelectedItem.IssuedQuantity = 0;
-                SelectedItem.IssuedTo = string.Empty;
-                SelectedItem.IssuedDate = null;
-                SelectedItem.Status = "На складе";
+                selectedRecord.ReturnedDate = DateTime.Today;
             }
+            else
+            {
+                selectedRecord.Quantity -= returned;
+            }
+
+            _repo.SaveIssueRecords(_issueRecords);
+            ReloadIssuedCounts();
+
+            if (SelectedItem.AvailableQuantity == SelectedItem.Quantity)
+                SelectedItem.Status = "На складе";
 
             Save();
             ApplyFilter();
-            IssuedVM.Load();  // ← обновляем вкладку "Выданное"
+            IssuedVM.Load();
 
             LogOperation("Приход", SelectedItem,
-                $"Возвращено {returned} шт. от {vm.Equipment.IssuedTo} (остаток на складе: {SelectedItem.AvailableQuantity})");
-
-        }
-        private void Add()
-        {
-            var newItem = new Equipment
-            {
-                InventoryNumber = _repo.GenerateInventoryNumber()  // авто-номер!
-            };
-            var editorVm = new EquipmentEditorViewModel(newItem);
-            var window = new EquipmentEditorWindow { DataContext = editorVm, Owner = Application.Current.MainWindow };
-            if (window.ShowDialog() == true)
-            {
-                Equipment.Add(editorVm.Equipment);
-                Save();
-                UpdateCategories();
-                ApplyFilter();
-
-                LogOperation("Приход", editorVm.Equipment,
-                    $"Добавлено: {editorVm.Equipment.Quantity} шт., место: {editorVm.Equipment.Location}");
-            }
+                $"Возвращено {returned} шт. от {selectedRecord.Employee} (остаток: {SelectedItem.AvailableQuantity})");
         }
 
-        private void Edit()
+        private void ReloadIssuedCounts()
         {
-            var oldStatus = SelectedItem.Status;
-            if (SelectedItem == null) return;
-
-            // Копия, чтобы изменения не применялись при отмене
-            var copy = new Equipment
+            foreach (var eq in Equipment)
             {
-                Id = SelectedItem.Id,
-                Name = SelectedItem.Name,
-                Category = SelectedItem.Category,
-                InventoryNumber = SelectedItem.InventoryNumber,
-                Quantity = SelectedItem.Quantity,
-                Price = SelectedItem.Price,
-                Location = SelectedItem.Location,
-                ArrivalDate = SelectedItem.ArrivalDate,
-                Status = SelectedItem.Status
-            };
-
-            var oldLocation = SelectedItem.Location;
-            var oldQty = SelectedItem.Quantity;
-
-            var editorVm = new EquipmentEditorViewModel(copy);
-            var window = new EquipmentEditorWindow { DataContext = editorVm, Owner = Application.Current.MainWindow };
-            if (window.ShowDialog() != true) return;
-
-            // ↓↓ Вот эта строка у вас потерялась ↓↓
-            var index = Equipment.IndexOf(SelectedItem);
-            if (index < 0) return;
-
-            Equipment[index] = editorVm.Equipment;
-            Save();
-            UpdateCategories();
-            ApplyFilter();
-
-            // Логирование
-            if (oldLocation != editorVm.Equipment.Location)
-                LogOperation("Перемещение", editorVm.Equipment,
-                    $"{oldLocation} → {editorVm.Equipment.Location}");
-
-            if (oldQty != editorVm.Equipment.Quantity)
-                LogOperation("Редактирование", editorVm.Equipment,
-                    $"Количество: {oldQty} → {editorVm.Equipment.Quantity}");
-
-            if (oldLocation == editorVm.Equipment.Location && oldQty == editorVm.Equipment.Quantity)
-                LogOperation("Редактирование", editorVm.Equipment, "Изменены реквизиты");
-            if (editorVm.Equipment.Status == "Выдан")
-            {
-                var dateStr = editorVm.Equipment.IssuedDate?.ToString("dd.MM.yyyy") ?? "—";
-                LogOperation("Расход", editorVm.Equipment,
-                    $"Выдано: {editorVm.Equipment.IssuedTo}, дата: {dateStr}");
+                eq.IssuedQuantity = _issueRecords
+                    .Where(r => r.EquipmentId == eq.Id && r.ReturnedDate == null)
+                    .Sum(r => r.Quantity);
             }
-            if (editorVm.Equipment.Status == "Выдан")
-            {
-                LogOperation("Расход", editorVm.Equipment,
-                    $"Выдано: {editorVm.Equipment.IssuedTo}");
-            }
-            else if (oldStatus == "Выдан" && editorVm.Equipment.Status != "Выдан")
-            {
-                LogOperation("Приход", editorVm.Equipment, "Возвращено на склад");
-            }
-        }
-
-        private void Delete()
-        {
-            if (SelectedItem == null) return;
-            if (MessageBox.Show($"Удалить «{SelectedItem.Name}»?", "Подтверждение",
-                    MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
-                return;
-
-            LogOperation("Удаление", SelectedItem, $"Удалено: {SelectedItem.Quantity} шт.");
-            Equipment.Remove(SelectedItem);
-            Save();
-            UpdateCategories();
-            ApplyFilter();
-            IssuedVM.Load();  // ← обновляем вкладку "Выданное"
         }
 
         private void LogOperation(string type, Equipment eq, string details)

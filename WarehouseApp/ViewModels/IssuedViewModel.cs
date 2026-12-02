@@ -33,20 +33,22 @@ namespace WarehouseApp.ViewModels
         public void Load()
         {
             var equipment = _repo.Load();
-            var all = equipment
-                .Where(e => e.IssuedQuantity > 0 && !string.IsNullOrWhiteSpace(e.IssuedTo))
-                .Select(e => new IssuedItem
-                {
-                    Equipment = e,
-                    Employee = e.IssuedTo,
-                    QuantityIssued = e.IssuedQuantity,
-                    IssuedDate = e.IssuedDate,
-                    InventoryNumber = e.InventoryNumber,
-                    Name = e.Name,
-                    Category = e.Category
-                })
-                .OrderByDescending(i => i.IssuedDate)
-                .ToList();
+            var records = _repo.LoadIssueRecords();
+
+            var all = (from r in records
+                       where r.ReturnedDate == null
+                       join e in equipment on r.EquipmentId equals e.Id
+                       select new IssuedItem
+                       {
+                           Employee = r.Employee,
+                           QuantityIssued = r.Quantity,
+                           IssuedDate = r.IssuedDate,
+                           InventoryNumber = e.InventoryNumber,
+                           Name = e.Name,
+                           Category = e.Category
+                       })
+                       .OrderByDescending(i => i.IssuedDate)
+                       .ToList();
 
             Employees.Clear();
             Employees.Add("Все");
@@ -70,6 +72,8 @@ namespace WarehouseApp.ViewModels
                 Items.Add(item);
         }
     }
+
+
 
     // DTO для отображения
     public class IssuedItem

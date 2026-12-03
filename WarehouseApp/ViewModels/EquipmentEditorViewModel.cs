@@ -10,7 +10,7 @@ namespace WarehouseApp.ViewModels
         public Equipment Equipment { get; }
 
         public string[] Statuses { get; } = { "На складе", "В ремонте", "Списан" };
-        public string[] Categories { get; } = { "Ноутбук", "Монитор", "Принтер", "Системный блок", "Периферия", "Другое" };
+        public string[] Categories { get; } = { "Ноутбук", "Монитор", "Принтер", "Системный блок", "Мышь", "Клавиатура", "Мышь", "Комплектующие", "Гарнитура", "Электричество", "Другое" };
 
         // Обёртка статуса
         public string Status

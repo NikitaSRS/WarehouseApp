@@ -24,7 +24,7 @@ namespace WarehouseApp.ViewModels
 
         // Вкладка "Выданное"
         public IssuedViewModel IssuedVM { get; } = new();
-
+        public HistoryViewModel HistoryVM { get; } = new();
         public string SearchText
         {
             get => _searchText;
